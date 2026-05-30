@@ -43,6 +43,7 @@ const string PRODUCT_CNC = "CNC";
 const string PRODUCT_NRML = "NRML";
 const string PRODUCT_CO = "CO";
 const string PRODUCT_BO = "BO";
+const string PRODUCT_MTF = "MTF"; // margin trade funding
 
 // Order types
 const string ORDER_TYPE_MARKET = "MARKET";
@@ -56,6 +57,7 @@ const string VARIETY_BO = "bo";
 const string VARIETY_CO = "co";
 const string VARIETY_AMO = "amo";
 const string VARIETY_ICEBERG = "iceberg";
+const string VARIETY_AUCTION = "auction";
 
 // Transaction type
 const string TRANSACTION_TYPE_BUY = "BUY";

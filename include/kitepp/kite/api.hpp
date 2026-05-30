@@ -68,4 +68,28 @@ inline bool kite::invalidateSession() {
         sendReq(endpoints.at("api.token.invalidate"), {}, { key, token });
     return static_cast<bool>(res);
 };
+
+inline userSession kite::renewAccessToken(
+    const string& refreshToken, const string& apiSecret) {
+    userSession session = callApi<userSession, utils::json::JsonObject>(
+        "api.token.renew",
+        {
+            { "api_key", key },
+            { "refresh_token", refreshToken },
+            { "checksum",
+                picosha2::hash256_hex_string(key + refreshToken + apiSecret) },
+        });
+    // Mirror pykiteconnect: apply the freshly issued access token to the
+    // current session so subsequent calls are authenticated.
+    if (!session.tokens.accessToken.empty()) {
+        setAccessToken(session.tokens.accessToken);
+    }
+    return session;
+};
+
+inline bool kite::invalidateRefreshToken(const string& refreshToken) {
+    utils::http::response res = sendReq(
+        endpoints.at("api.token.invalidate.refresh"), {}, { key, refreshToken });
+    return static_cast<bool>(res);
+};
 } // namespace kiteconnect

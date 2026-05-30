@@ -32,7 +32,9 @@
 #include "../utils.hpp"
 
 namespace kiteconnect {
-inline string kite::placeOrder(const placeOrderParams& params) {
+namespace internal {
+// Build the form body shared by placeOrder and placeAutoSliceOrder.
+inline utils::http::Params placeOrderBody(const placeOrderParams& params) {
     // required parameters
     utils::http::Params bodyParams = {
         { "exchange", params.exchange },
@@ -53,11 +55,31 @@ inline string kite::placeOrder(const placeOrderParams& params) {
     utils::addParam(bodyParams, params.icebergLegs, "iceberg_legs");
     utils::addParam(bodyParams, params.icebergQuantity, "iceberg_quantity");
     utils::addParam(bodyParams, params.validityTtl, "validity_ttl");
+    utils::addParam(bodyParams, params.marketProtection, "market_protection");
+    utils::addParam(bodyParams, params.auctionNumber, "auction_number");
     utils::addParam(bodyParams, params.tag, "tag");
+    return bodyParams;
+};
+} // namespace internal
 
+inline string kite::placeOrder(const placeOrderParams& params) {
     return callApi<string, utils::json::JsonObject, true>("order.place",
-        bodyParams, { params.variety }, [](utils::json::JsonObject& data) {
+        internal::placeOrderBody(params), { params.variety },
+        [](utils::json::JsonObject& data) {
             return utils::json::get<string>(data, "order_id");
+        });
+};
+
+inline std::vector<autoSliceOrder> kite::placeAutoSliceOrder(
+    const placeOrderParams& params) {
+    utils::http::Params bodyParams = internal::placeOrderBody(params);
+    bodyParams.emplace("autoslice", "true");
+    return callApi<std::vector<autoSliceOrder>, utils::json::JsonArray, true>(
+        "order.place", bodyParams, { params.variety },
+        [](utils::json::JsonArray& data) {
+            std::vector<autoSliceOrder> slices;
+            for (auto& i : data) { slices.emplace_back(i.GetObject()); }
+            return slices;
         });
 };
 
@@ -71,6 +93,7 @@ inline string kite::modifyOrder(const modifyOrderParams& params) {
     utils::addParam(bodyParams, params.triggerPrice, "trigger_price");
     utils::addParam(bodyParams, params.validity, "validity");
     utils::addParam(bodyParams, params.disclosedQuantity, "disclosed_quantity");
+    utils::addParam(bodyParams, params.marketProtection, "market_protection");
 
     return callApi<string, utils::json::JsonObject, true>("order.modify",
         bodyParams, { params.variety, params.orderId },

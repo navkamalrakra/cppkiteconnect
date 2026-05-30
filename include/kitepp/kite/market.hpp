@@ -102,4 +102,22 @@ inline std::vector<instrument> kite::getInstruments(const string& exchange) {
     return utils::parseInstruments<instrument>(response.rawBody);
 };
 
+inline std::unordered_map<string, triggerRangeEntry> kite::triggerRange(
+    const string& transactionType, const std::vector<string>& symbols) {
+    // the API expects a lowercase transaction type in the path (buy/sell).
+    string txn = transactionType;
+    for (char& c : txn) {
+        if (c >= 'A' && c <= 'Z') { c = static_cast<char>(c + ('a' - 'A')); }
+    }
+    return callApi<std::unordered_map<string, triggerRangeEntry>,
+        utils::json::JsonObject, true>("market.trigger_range", {},
+        { txn, encodeSymbolsList(symbols) }, [](utils::json::JsonObject& data) {
+            std::unordered_map<string, triggerRangeEntry> ranges;
+            for (auto& i : data) {
+                ranges.emplace(i.name.GetString(), i.value.GetObject());
+            };
+            return ranges;
+        });
+};
+
 }; // namespace kiteconnect

@@ -58,7 +58,8 @@ inline std::vector<orderMargins> kite::getOrderMargins(
 };
 
 inline basketMargins kite::getBasketMargins(
-    const std::vector<marginsParams>& params, bool considerPositions) {
+    const std::vector<marginsParams>& params, bool considerPositions,
+    const string& mode) {
     utils::json::json<utils::json::JsonArray> ordersJson;
     ordersJson.array<marginsParams>(params, [&](const marginsParams& param,
                                                 rj::Value& buffer) {
@@ -73,8 +74,41 @@ inline basketMargins kite::getBasketMargins(
         ordersJson.field("trigger_price", param.triggerPrice, &buffer);
     });
 
-    return callApi<basketMargins, utils::json::JsonObject>("margins.basket",
-        { { "", ordersJson.serialize() } },
-        { considerPositions ? "true" : "false" });
+    const string considerPositionsStr = considerPositions ? "true" : "false";
+    // `mode` is optional; only attach the query param when set (mirrors
+    // pykiteconnect, which omits a null mode). mode="compact" returns only the
+    // total margin figures.
+    if (mode.empty()) {
+        return callApi<basketMargins, utils::json::JsonObject>("margins.basket",
+            { { "", ordersJson.serialize() } }, { considerPositionsStr });
+    }
+    return callApi<basketMargins, utils::json::JsonObject>("margins.basket.mode",
+        { { "", ordersJson.serialize() } }, { considerPositionsStr, mode });
+};
+
+inline std::vector<virtualContractNote> kite::getVirtualContractNote(
+    const std::vector<contractNoteParams>& params) {
+    utils::json::json<utils::json::JsonArray> ordersJson;
+    ordersJson.array<contractNoteParams>(
+        params, [&](const contractNoteParams& param, rj::Value& buffer) {
+            ordersJson.field("order_id", param.orderID, &buffer);
+            ordersJson.field("exchange", param.exchange, &buffer);
+            ordersJson.field("tradingsymbol", param.tradingsymbol, &buffer);
+            ordersJson.field(
+                "transaction_type", param.transactionType, &buffer);
+            ordersJson.field("variety", param.variety, &buffer);
+            ordersJson.field("product", param.product, &buffer);
+            ordersJson.field("order_type", param.orderType, &buffer);
+            ordersJson.field("quantity", param.quantity, &buffer);
+            ordersJson.field("average_price", param.averagePrice, &buffer);
+        });
+
+    return callApi<std::vector<virtualContractNote>, utils::json::JsonArray,
+        true>("order.contract_note", { { "", ordersJson.serialize() } }, {},
+        [](utils::json::JsonArray& data) {
+            std::vector<virtualContractNote> notes;
+            for (auto& i : data) { notes.emplace_back(i.GetObject()); }
+            return notes;
+        });
 };
 } // namespace kiteconnect

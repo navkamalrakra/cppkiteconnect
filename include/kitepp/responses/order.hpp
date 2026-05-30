@@ -27,6 +27,7 @@
 
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "../utils.hpp"
 #include "rapidjson/include/rapidjson/document.h"
@@ -65,12 +66,17 @@ struct placeOrderParams {
         placeOrderParams, const string&, orderType, OrderType);
     GENERATE_FLUENT_METHOD(placeOrderParams, const string&, validity, Validity);
     GENERATE_FLUENT_METHOD(placeOrderParams, const string&, tag, Tag);
+    GENERATE_FLUENT_METHOD(
+        placeOrderParams, int, marketProtection, MarketProtection);
+    GENERATE_FLUENT_METHOD(
+        placeOrderParams, const string&, auctionNumber, AuctionNumber);
 
     int quantity;
     std::optional<int> disclosedQuantity;
     std::optional<int> validityTtl;
     std::optional<int> icebergLegs;
     std::optional<int> icebergQuantity;
+    std::optional<int> marketProtection;
     std::optional<double> price;
     std::optional<double> triggerPrice;
     std::optional<double> squareOff;
@@ -84,6 +90,7 @@ struct placeOrderParams {
     string orderType;
     std::optional<string> validity;
     std::optional<string> tag;
+    std::optional<string> auctionNumber; // required when variety == auction
 };
 
 /// Parameters required for the `modifyOrder` method.
@@ -102,9 +109,12 @@ struct modifyOrderParams {
     GENERATE_FLUENT_METHOD(modifyOrderParams, const string&, orderId, OrderId);
     GENERATE_FLUENT_METHOD(
         modifyOrderParams, const string&, parentOrderId, ParentOrderId);
+    GENERATE_FLUENT_METHOD(
+        modifyOrderParams, int, marketProtection, MarketProtection);
 
     std::optional<int> quantity;
     std::optional<int> disclosedQuantity;
+    std::optional<int> marketProtection;
     std::optional<double> price;
     std::optional<double> triggerPrice;
     string variety;
@@ -149,6 +159,9 @@ struct order {
         filledQuantity = utils::json::get<int>(val, "filled_quantity");
         pendingQuantity = utils::json::get<int>(val, "pending_quantity");
         cancelledQuantity = utils::json::get<int>(val, "cancelled_quantity");
+        marketProtection = utils::json::get<int>(val, "market_protection");
+        tag = utils::json::get<string>(val, "tag");
+        tags = utils::json::get<std::vector<string>>(val, "tags");
     };
 
     uint32_t instrumentToken = 0;
@@ -158,9 +171,12 @@ struct order {
     int pendingQuantity = -1;
     int cancelledQuantity = -1;
     int validityTtl = -1;
+    int marketProtection = -1;
     double price = -1.0;
     double triggerPrice = -1.0;
     double averagePrice = -1.0;
+    std::vector<string> tags;
+    string tag;
     string accountID;
     string placedBy;
     string orderID;
@@ -213,6 +229,26 @@ struct trade {
     string transactionType;
     string tradingSymbol;
     string exchange;
+};
+
+/// Represents a single slice returned by `placeAutoSliceOrder`. Each entry is
+/// either a successfully placed slice (with `orderID`) or a failed one (with
+/// `error` set).
+struct autoSliceOrder {
+    autoSliceOrder() = default;
+    explicit autoSliceOrder(const rj::Value::Object& val) { parse(val); };
+
+    void parse(const rj::Value::Object& val) {
+        orderID = utils::json::get<string>(val, "order_id");
+        error = utils::json::get<string>(val, "error");
+        quantity = utils::json::get<int>(val, "quantity");
+        price = utils::json::get<double>(val, "price");
+    };
+
+    int quantity = -1;
+    double price = -1.0;
+    string orderID;
+    string error;
 };
 
 } // namespace kiteconnect

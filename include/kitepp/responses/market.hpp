@@ -171,6 +171,25 @@ struct ltpQuote {
     double lastPrice = -1;
 };
 
+/// Represents the trigger range of an instrument (used by cover orders).
+/// Returned by `triggerRange`, keyed by `exchange:tradingsymbol`.
+struct triggerRangeEntry {
+    triggerRangeEntry() = default;
+    explicit triggerRangeEntry(const rj::Value::Object& val) { parse(val); };
+
+    void parse(const rj::Value::Object& val) {
+        instrumentToken = utils::json::get<uint32_t>(val, "instrument_token");
+        lower = utils::json::get<double>(val, "lower");
+        upper = utils::json::get<double>(val, "upper");
+        lastPrice = utils::json::get<double>(val, "last_price");
+    };
+
+    uint32_t instrumentToken = 0;
+    double lower = -1;
+    double upper = -1;
+    double lastPrice = -1;
+};
+
 /// represents parameters required for the `getHistoricalData` function
 struct historicalDataParams {
     GENERATE_FLUENT_METHOD(

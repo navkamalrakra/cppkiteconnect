@@ -41,6 +41,16 @@ inline std::vector<holding> kite::holdings() {
         });
 };
 
+inline std::vector<auctionInstrument> kite::getAuctionInstruments() {
+    return callApi<std::vector<auctionInstrument>, utils::json::JsonArray, true>(
+        "portfolio.holdings.auction", {}, {},
+        [](utils::json::JsonArray& data) {
+            std::vector<auctionInstrument> instruments;
+            for (auto& i : data) { instruments.emplace_back(i.GetObject()); }
+            return instruments;
+        });
+};
+
 inline positions kite::getPositions() {
     return callApi<positions, utils::json::JsonObject>("portfolio.positions");
 };

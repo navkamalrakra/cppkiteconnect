@@ -83,6 +83,63 @@ struct holding {
     string collateralType;
 };
 
+/// Represents an instrument available in the auction market. Returned by
+/// `getAuctionInstruments`.
+struct auctionInstrument {
+    auctionInstrument() = default;
+    explicit auctionInstrument(const rj::Value::Object& val) { parse(val); };
+
+    void parse(const rj::Value::Object& val) {
+        tradingsymbol = utils::json::get<string>(val, "tradingsymbol");
+        exchange = utils::json::get<string>(val, "exchange");
+        instrumentToken = utils::json::get<uint32_t>(val, "instrument_token");
+        ISIN = utils::json::get<string>(val, "isin");
+        product = utils::json::get<string>(val, "product");
+        price = utils::json::get<double>(val, "price");
+        quantity = utils::json::get<int>(val, "quantity");
+        t1Quantity = utils::json::get<int>(val, "t1_quantity");
+        realisedQuantity = utils::json::get<int>(val, "realised_quantity");
+        authorisedQuantity = utils::json::get<int>(val, "authorised_quantity");
+        authorisedDate = utils::json::get<string>(val, "authorised_date");
+        openingQuantity = utils::json::get<int>(val, "opening_quantity");
+        collateralQuantity = utils::json::get<int>(val, "collateral_quantity");
+        collateralType = utils::json::get<string>(val, "collateral_type");
+        discrepancy = utils::json::get<bool>(val, "discrepancy");
+        averagePrice = utils::json::get<double>(val, "average_price");
+        lastPrice = utils::json::get<double>(val, "last_price");
+        closePrice = utils::json::get<double>(val, "close_price");
+        PnL = utils::json::get<double>(val, "pnl");
+        dayChange = utils::json::get<double>(val, "day_change");
+        dayChangePercentage =
+            utils::json::get<double>(val, "day_change_percentage");
+        // auction_number is a STRING in the API (e.g. "20"), not an int.
+        auctionNumber = utils::json::get<string>(val, "auction_number");
+    };
+
+    uint32_t instrumentToken = 0;
+    int quantity = -1;
+    int t1Quantity = -1;
+    int realisedQuantity = -1;
+    int authorisedQuantity = -1;
+    int openingQuantity = -1;
+    int collateralQuantity = -1;
+    bool discrepancy = false;
+    double price = -1;
+    double averagePrice = -1;
+    double lastPrice = -1;
+    double closePrice = -1;
+    double PnL = -1;
+    double dayChange = -1;
+    double dayChangePercentage = -1;
+    string tradingsymbol;
+    string exchange;
+    string ISIN;
+    string product;
+    string collateralType;
+    string authorisedDate;
+    string auctionNumber;
+};
+
 /// Represents an individual position.
 struct position {
     position() = default;

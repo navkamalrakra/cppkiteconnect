@@ -130,6 +130,27 @@ class kite {
     ///
     bool invalidateSession();
 
+    ///
+    /// \brief Renew the access token using a refresh token. On success the new
+    ///        access token is also applied to the current session.
+    ///
+    /// \param refreshToken refresh token obtained from \a generateSession
+    /// \param apiSecret    corresponding API secret
+    ///
+    /// \return userSession session details (with fresh access/refresh tokens)
+    ///
+    userSession renewAccessToken(
+        const string& refreshToken, const string& apiSecret);
+
+    ///
+    /// \brief Invalidate a refresh token.
+    ///
+    /// \param refreshToken refresh token to invalidate
+    ///
+    /// \return `true` if the refresh token was invalidated successfully.
+    ///
+    bool invalidateRefreshToken(const string& refreshToken);
+
     // user
 
     ///
@@ -175,6 +196,18 @@ class kite {
     /// \snippet example2.cpp placing an order
     ///
     string placeOrder(const placeOrderParams& params);
+
+    ///
+    /// \brief Place an order that is automatically sliced into multiple orders
+    ///        when the quantity exceeds the exchange freeze limit.
+    ///
+    /// \param params parameters of the order to place (same as \a placeOrder)
+    ///
+    /// \return std::vector<autoSliceOrder> one entry per slice; each entry has
+    ///         either an order ID or an error message.
+    ///
+    std::vector<autoSliceOrder> placeAutoSliceOrder(
+        const placeOrderParams& params);
 
     /**
      * \brief modify an order
@@ -352,6 +385,13 @@ class kite {
     std::vector<holding> holdings();
 
     ///
+    /// \brief Get the list of instruments available in the auction market.
+    ///
+    /// \return std::vector<auctionInstrument> auction instruments
+    ///
+    std::vector<auctionInstrument> getAuctionInstruments();
+
+    ///
     /// \brief Get positions.
     ///
     /// \return positions positions
@@ -457,6 +497,21 @@ class kite {
     ///
     std::vector<historicalData> getHistoricalData(
         const historicalDataParams& params);
+
+    ///
+    /// \brief Retrieve the trigger range for a list of instruments (used by
+    ///        cover orders).
+    ///
+    /// \param transactionType `BUY` or `SELL` (case-insensitive)
+    /// \param symbols         instruments in `exchange:tradingsymbol` form
+    ///
+    /// \return trigger ranges mapped to respective instruments.
+    ///
+    /// \attention This backs cover orders, which Zerodha has deprecated; the
+    ///            endpoint may no longer be functional.
+    ///
+    std::unordered_map<string, triggerRangeEntry> triggerRange(
+        const string& transactionType, const std::vector<string>& symbols);
 
     // MF
 
@@ -612,8 +667,20 @@ class kite {
     /// \paragraph ex1 Example
     /// \snippet example2.cpp get basket margins
     ///
-    basketMargins getBasketMargins(
-        const std::vector<marginsParams>& params, bool considerPositions);
+    /// \param mode if set to `compact`, only total margins are returned.
+    basketMargins getBasketMargins(const std::vector<marginsParams>& params,
+        bool considerPositions, const string& mode = "");
+
+    ///
+    /// \brief Get the virtual contract note (detailed charges breakdown) for a
+    ///        list of orders.
+    ///
+    /// \param params list of order legs to compute charges for
+    ///
+    /// \return std::vector<virtualContractNote> per-leg charges
+    ///
+    std::vector<virtualContractNote> getVirtualContractNote(
+        const std::vector<contractNoteParams>& params);
 
   private:
     static string encodeSymbolsList(const std::vector<string>& symbols);
@@ -637,6 +704,11 @@ class kite {
         { "api.token.invalidate",
             { utils::http::METHOD::DEL,
                 "/session/token?api_key={0}&access_token={1}" } },
+        { "api.token.renew",
+            { utils::http::METHOD::POST, "/session/refresh_token" } },
+        { "api.token.invalidate.refresh",
+            { utils::http::METHOD::DEL,
+                "/session/token?api_key={0}&refresh_token={1}" } },
         // user
         { "user.profile", { utils::http::METHOD::GET, "/user/profile" } },
         { "user.margins", { utils::http::METHOD::GET, "/user/margins" } },
@@ -679,6 +751,8 @@ class kite {
             { utils::http::METHOD::GET, "/portfolio/positions" } },
         { "portfolio.positions.convert",
             { utils::http::METHOD::PUT, "/portfolio/positions" } },
+        { "portfolio.holdings.auction",
+            { utils::http::METHOD::GET, "/portfolio/holdings/auctions" } },
         // market
         { "market.instruments.all", { utils::http::METHOD::GET, "/instruments",
                                         utils::http::CONTENT_TYPE::NON_JSON,
@@ -692,7 +766,8 @@ class kite {
                 "/instruments/historical/{0}/"
                 "{1}?from={2}&to={3}&continuous={4}&oi={5}" } },
         { "market.trigger_range",
-            { utils::http::METHOD::GET, "/instruments/trigger_range/{9}" } },
+            { utils::http::METHOD::GET,
+                "/instruments/trigger_range/{0}?{1}" } },
         { "market.quote", { utils::http::METHOD::GET, "/quote?{0}" } },
         { "market.quote.ohlc",
             { utils::http::METHOD::GET, "/quote/ohlc?{0}" } },
@@ -703,6 +778,12 @@ class kite {
         { "margins.basket", { utils::http::METHOD::POST,
                                 "/margins/basket?consider_positions={0}",
                                 utils::http::CONTENT_TYPE::JSON } },
+        { "margins.basket.mode",
+            { utils::http::METHOD::POST,
+                "/margins/basket?consider_positions={0}&mode={1}",
+                utils::http::CONTENT_TYPE::JSON } },
+        { "order.contract_note", { utils::http::METHOD::POST, "/charges/orders",
+                                     utils::http::CONTENT_TYPE::JSON } },
     };
     string key;
     string token;
