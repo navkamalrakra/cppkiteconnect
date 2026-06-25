@@ -116,16 +116,22 @@ template <class T>
 using JsonEncoder = std::function<void(const T&, rj::Value&)>;
 
 // FIXME templatize extract* methods
+// Surface the API's own `message` (e.g. a soft error returned with HTTP 200, which bypasses callApi's
+// `!res` throw and lands here) instead of a context-free "invalid body" when `data` is absent or the wrong
+// shape. Keeps the real reason — not just the fact that parsing failed.
+inline string dataShapeError(rj::Document& doc) {
+    if (doc.HasMember("message") && doc["message"].IsString()) { return doc["message"].GetString(); }
+    return "invalid body (response has no usable 'data')";
+}
+
 inline JsonObject extractObject(rj::Document& doc) {
-    try {
-        return doc["data"].GetObject();
-    } catch (const std::exception& ex) { throw libException("invalid body"); }
+    if (doc.HasMember("data") && doc["data"].IsObject()) { return doc["data"].GetObject(); }
+    throw libException(dataShapeError(doc));
 }
 
 inline JsonArray extractArray(rj::Document& doc) {
-    try {
-        return doc["data"].GetArray();
-    } catch (const std::exception& ex) { throw libException("invalid body"); }
+    if (doc.HasMember("data") && doc["data"].IsArray()) { return doc["data"].GetArray(); }
+    throw libException(dataShapeError(doc));
 }
 
 inline bool extractBool(rj::Document& doc) {

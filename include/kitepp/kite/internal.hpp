@@ -78,8 +78,13 @@ inline Res kite::callApi(const string& service, const utils::http::Params& body,
     utils::json::CustomParser<Res, Data, UseCustomParser> customParser) {
     utils::http::response res = sendReq(endpoints.at(service), body, fmtArgs);
     if (!res) {
-        kiteconnect::internal::throwException(
-            res.errorType, res.code, res.message);
+        // A non-JSON error body (e.g. an nginx 502/504 HTML page, or an HTTP 414) leaves errorType at
+        // "NoException" and message empty, while the actual explanation sits in rawBody. Fall back to rawBody
+        // (and the HTTP code) so the thrown exception's message() is not blank.
+        const string detail = !res.message.empty()
+                                  ? res.message
+                                  : (!res.rawBody.empty() ? res.rawBody : FMT("HTTP {0} with no error body", res.code));
+        kiteconnect::internal::throwException(res.errorType, res.code, detail);
     }
     return utils::json::parse<Res, Data, UseCustomParser>(
         res.data, customParser);

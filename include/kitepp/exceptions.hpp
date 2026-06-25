@@ -213,7 +213,10 @@ class libException : public std::exception {
     ///
     /// \return const char* short description
     ///
-    const char* what() { return message.c_str(); };
+    // Must be `const noexcept override`: std::exception::what() is `virtual const char* what() const noexcept`.
+    // Without the matching signature this SHADOWS rather than overrides, so catching a libException as
+    // `std::exception&` and calling what() returns the generic base string and the real message is lost.
+    [[nodiscard]] const char* what() const noexcept override { return message.c_str(); };
 
   private:
     string message;
