@@ -243,12 +243,14 @@ struct autoSliceOrder {
         error = utils::json::get<string>(val, "error");
         quantity = utils::json::get<int>(val, "quantity");
         price = utils::json::get<double>(val, "price");
+        status = utils::json::get<string>(val, "status");
     };
 
     int quantity = -1;
     double price = -1.0;
     string orderID;
     string error;
+    string status; // per-slice status when Kite reports one ("" if the field is absent) [F6]
 };
 
 } // namespace kiteconnect

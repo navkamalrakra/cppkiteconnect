@@ -41,6 +41,7 @@
 #include "rapidcsv/src/rapidcsv.h"
 #include "rapidjson/include/rapidjson/document.h"
 #include "rapidjson/include/rapidjson/encodings.h"
+#include "rapidjson/include/rapidjson/error/en.h"
 #include "rapidjson/include/rapidjson/rapidjson.h"
 #include "rapidjson/include/rapidjson/stringbuffer.h"
 #include "rapidjson/include/rapidjson/writer.h"
@@ -308,7 +309,10 @@ Res parse(
 inline bool parse(rj::Document& dom, const string& str) {
     rj::ParseResult result = dom.Parse(str.c_str());
     if (result == nullptr) {
-        throw libException(FMT("failed to parse json string: {0}", str));
+        // Include rapidjson's actual parse error + offset so a malformed body is diagnosable instead of
+        // just echoed back wholesale [F4].
+        throw libException(FMT("failed to parse json (offset {0}): {1}. Body: {2}", result.Offset(),
+            rj::GetParseError_En(result.Code()), str));
     };
     return true;
 };
@@ -465,12 +469,25 @@ class response {
         if (json) {
             json::parse(data, body);
             if (code != static_cast<uint16_t>(code::OK)) {
-                string status;
-                status = utils::json::get<string, rj::Document>(data, "status");
-                errorType =
-                    utils::json::get<string, rj::Document>(data, "error_type");
-                message =
-                    utils::json::get<string, rj::Document>(data, "message");
+                // Defensive extraction [F3]: a non-200 body is USUALLY Kite's {status,error_type,message}
+                // object, but a gateway/CDN error page can be JSON-ish (an array, or fields of the wrong
+                // type). Read each field only when it is actually a string so a type mismatch can't throw
+                // and mask the real HTTP error. Keep the raw body as a fallback (callApi surfaces it when
+                // message is empty).
+                rawBody = body;
+                const auto str = [this](const char* key) -> string {
+                    if (data.IsObject()) {
+                        auto it = data.FindMember(key);
+                        if (it != data.MemberEnd() && it->value.IsString()) {
+                            return it->value.GetString();
+                        };
+                    };
+                    return "";
+                };
+                const string status = str("status");
+                errorType = str("error_type");
+                message = str("message");
+                if (errorType.empty()) { errorType = "NoException"; };
                 if (status != "success") { error = true; };
             };
         } else {
